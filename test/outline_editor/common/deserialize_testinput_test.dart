@@ -21,12 +21,11 @@ root:root
 const titleNodeCharacter = '#';
 const textDelimiter = ':';
 
-main() {
+void main() {
   late OutlineEditableDocument<BasicOutlineTreenode> document;
 
   setUp(() {
     document = buildTestDocumentFromString(testInputTestString);
-    print(document.toPrettyTestString());
   });
 
   group(

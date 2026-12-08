@@ -125,7 +125,7 @@ abstract class OutlineComponentState<T extends OutlineComponent>
                   mainAxisAlignment: MainAxisAlignment.end,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (leadingControls != null) leadingControls,
+                    ?leadingControls,
                   ],
                 ),
               ),

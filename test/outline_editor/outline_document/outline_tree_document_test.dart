@@ -4,7 +4,7 @@ import 'package:outline_editor/outline_editor.dart';
 import '../common/build_test_document.dart';
 
 OutlineEditableDocument<BasicOutlineTreenode> prepareDocument(
-    {changeIds = false}) {
+    {bool changeIds = false}) {
   return buildTestDocumentFromString('''
   root:root
     1:titel 1
@@ -32,7 +32,7 @@ OutlineEditableDocument<BasicOutlineTreenode> prepareDocument(
   ''');
 }
 
-main() {
+void main() {
   group('OutlineTreeDocument nodes', () {
     late OutlineEditableDocument outlineTreeDocument;
 

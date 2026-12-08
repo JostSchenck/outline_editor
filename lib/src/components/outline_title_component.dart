@@ -297,6 +297,7 @@ class OutlineTitleComponentState
   @override
   ProseTextLayout get textLayout =>
       // FIXME: this is @visibleForTesting only --> how to legally retrieve textLayout?
+      // ignore: invalid_use_of_visible_for_testing_member, super_editor bietet (noch) keinen öffentlichen Zugriff auf das TextLayout
       (_textKey.currentState as TextComponentState).textLayout;
 
   @override
@@ -371,6 +372,7 @@ class _TextWithTrailingState extends State<_TextWithTrailing> {
       final state = widget.textKey.currentState;
       if (state is TextComponentState) {
         final height =
+            // ignore: invalid_use_of_visible_for_testing_member, super_editor bietet (noch) keinen öffentlichen Zugriff auf das TextLayout
             state.textLayout.getLineHeightAtPosition(TextPosition(offset: 0));
         if (mounted) {
           setState(() {
