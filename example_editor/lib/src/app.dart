@@ -1,6 +1,8 @@
 import 'package:example_editor/src/outline_editor/outline_tree_document_view.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 
 import 'localization/app_localizations.dart';
 import 'settings/settings_controller.dart';

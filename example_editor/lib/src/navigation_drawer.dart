@@ -1,5 +1,5 @@
 import 'package:example_editor/src/outline_editor/outline_tree_document_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OutlineExampleNavigationDrawer extends StatelessWidget {
   const OutlineExampleNavigationDrawer({super.key});

@@ -1,5 +1,5 @@
 import 'package:example_editor/src/navigation_drawer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:outline_editor/outline_editor.dart';
 
 class OutlineTreeDocumentView extends StatefulWidget {
