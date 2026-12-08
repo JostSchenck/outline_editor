@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-const animationDuration = Duration(milliseconds: 150);
+const animationDuration = Duration(milliseconds: 300);
 const animationCurve = Curves.easeInOut;
 
 // adapted from https://stackoverflow.com/questions/66640920/how-do-you-animate-to-expand-a-container-from-0-height-to-the-height-of-its-cont
@@ -82,7 +82,10 @@ class AnimatedVisibilityState extends State<AnimatedVisibility> with SingleTicke
     return SizeTransition(
       sizeFactor: _animation,
       axis: widget.axis,
-      axisAlignment: widget.axisAlignment,
+      // Entspricht dem früheren axisAlignment (deprecated seit Flutter 3.41).
+      alignment: widget.axis == Axis.horizontal
+          ? Alignment(widget.axisAlignment, -1)
+          : Alignment(-1, widget.axisAlignment),
       child: widget.child,
     );
   }
