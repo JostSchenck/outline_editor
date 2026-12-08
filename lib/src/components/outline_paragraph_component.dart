@@ -80,6 +80,20 @@ class OutlineParagraphComponentViewModel extends OutlineComponentViewModel
       paragraphComponentViewModel.textStyleBuilder = styleBuilder;
 
   @override
+  int? get maxLines => paragraphComponentViewModel.maxLines;
+
+  @override
+  set maxLines(int? maxLines) =>
+      paragraphComponentViewModel.maxLines = maxLines;
+
+  @override
+  TextOverflow get overflow => paragraphComponentViewModel.overflow;
+
+  @override
+  set overflow(TextOverflow overflow) =>
+      paragraphComponentViewModel.overflow = overflow;
+
+  @override
   OutlineParagraphComponentViewModel copy() {
     return OutlineParagraphComponentViewModel(
       nodeId: nodeId,
@@ -255,6 +269,8 @@ class OutlineParagraphComponentState
       underlines:
           widget.viewModel.paragraphComponentViewModel.createUnderlines(),
       textDirection: widget.viewModel.paragraphComponentViewModel.textDirection,
+      maxLines: widget.viewModel.paragraphComponentViewModel.maxLines,
+      overflow: widget.viewModel.paragraphComponentViewModel.overflow,
       showDebugPaint: false,
     );
   }
