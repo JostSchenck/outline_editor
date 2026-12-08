@@ -14,7 +14,7 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
     List<ComponentBuilder>? componentBuilders,
     this.addRequestHandlers = const [],
     this.inlineWidgetBuilders,
-    this.hideTextGlobally = false,
+    this.hideTextGlobally = _neverHideText,
   }) : _componentBuilders = componentBuilders;
 
   final Editor editor;
@@ -23,7 +23,10 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
   final List<ComponentBuilder>? _componentBuilders;
   final List<EditRequestHandler> addRequestHandlers;
   final InlineWidgetBuilderChain? inlineWidgetBuilders;
-  final bool hideTextGlobally;
+  /// Wird bei Bedarf abgefragt, ob die Inhalte (Content-Nodes) aller
+  /// Treenodes gerade global ausgeblendet sind. Als Closure statt als `bool`,
+  /// damit das einmal erzeugte Plugin immer den aktuellen Zustand sieht.
+  final bool Function() hideTextGlobally;
 
   @override
   void attach(Editor editor) {
@@ -139,3 +142,5 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
         reparentTreenodesOnTabAndShiftTab<T>,
       ];
 }
+
+bool _neverHideText() => false;

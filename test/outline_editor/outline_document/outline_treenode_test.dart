@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outline_editor/outline_editor.dart';
 
-import '../common/build_test_document.dart';
 import '../common/visibility_test_document.dart';
 
 void main() {
@@ -10,7 +9,6 @@ void main() {
 
     setUp(() {
       document = getVisibilityTestDocument();
-      print(document.toPrettyTestString());
     });
 
     test(
@@ -167,7 +165,6 @@ void main() {
 
       setUp(() {
         document = getVisibilityTestDocument();
-        print(document.toPrettyTestString());
       });
 
       test('OutlineTreeNodes can be retrieved by their path', () {

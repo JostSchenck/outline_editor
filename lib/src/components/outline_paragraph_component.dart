@@ -239,6 +239,7 @@ class OutlineParagraphComponentState
   @override
   ProseTextLayout get textLayout =>
       // FIXME: this is @visibleForTesting only --> how to legally retrieve textLayout?
+      // ignore: invalid_use_of_visible_for_testing_member, super_editor bietet (noch) keinen öffentlichen Zugriff auf das TextLayout
       (_textKey.currentState as TextComponentState).textLayout;
 
   @override

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_test_runners/flutter_test_runners.dart';
@@ -90,27 +89,3 @@ void main() {
   });
 }
 
-Future<void> _pumpApp(
-    WidgetTester tester /*, TextInputSource inputSource*/) async {
-  await tester //
-      .createDocument()
-      .withOnlyTitleEmptyDoc()
-      // .withInputSource(inputSource)
-      .withCustomWidgetTreeBuilder((superEditor) {
-    return MaterialApp(
-      home: Scaffold(
-        body: Column(
-          children: [
-            // Add focusable widgets before and after SuperEditor so that we
-            // catch any keys that try to move focus forward or backward.
-            const Focus(child: SizedBox(width: double.infinity, height: 54)),
-            Expanded(
-              child: superEditor,
-            ),
-            const Focus(child: SizedBox(width: double.infinity, height: 54)),
-          ],
-        ),
-      ),
-    );
-  }).pump();
-}

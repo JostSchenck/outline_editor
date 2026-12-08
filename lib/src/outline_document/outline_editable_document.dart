@@ -72,7 +72,6 @@ class OutlineEditableDocument<T extends OutlineTreenode<T>>
   late T _resetRoot;
 
   final _listeners = <DocumentChangeListener>[];
-  late final T _latestNodeSnapshot;
   bool _didReset = false;
 
   @override

@@ -10,59 +10,6 @@ class NodeVisibilityReaction extends EditReaction {
   final Editor editor;
   final DocumentLayoutResolver documentLayoutResolver;
 
-  void _setExtentToNextVisibleTextNodePositionAtXOffset(
-    RequestDispatcher requestDispatcher,
-    OutlineDocument outlineDoc,
-    DocumentSelection selection,
-    double xOffset, {
-    bool backwards = false,
-  }) {
-    DocumentNode? nextVisibleNode = backwards
-        ? outlineDoc.getLastVisibleDocumentNode(selection.base)
-        : outlineDoc.getNextVisibleDocumentnode(
-            selection.base,
-          );
-    if (nextVisibleNode == null) {
-      // we moved into an invisible area at the end of the document; in this
-      // case, we can not move further, but must move back into a visible area.
-      // This can not happen backwards, because root will never be hidden.
-      _collapseAtLastVisibleTextNodePosition(
-        requestDispatcher,
-        outlineDoc,
-        selection,
-      );
-      return;
-    }
-    while (nextVisibleNode is! TextNode) {
-      nextVisibleNode = backwards
-          ? outlineDoc.getNodeBeforeById(nextVisibleNode!.id)
-          : outlineDoc.getNodeAfterById(nextVisibleNode!.id);
-      if (nextVisibleNode == null) {
-        // end of visible content reached. Do nothing.
-        return;
-      }
-    }
-    final newExtentNodePosition = backwards
-        ? documentLayoutResolver()
-            .getComponentByNodeId(nextVisibleNode.id)!
-            .getEndPositionNearX(xOffset)
-        : documentLayoutResolver()
-            .getComponentByNodeId(nextVisibleNode.id)!
-            .getBeginningPositionNearX(xOffset);
-    requestDispatcher.execute([
-      ChangeSelectionRequest(
-        DocumentSelection.collapsed(
-          position: DocumentPosition(
-            nodeId: nextVisibleNode.id,
-            nodePosition: newExtentNodePosition,
-          ),
-        ),
-        SelectionChangeType.placeCaret,
-        'the collapsed selection was in a node that is now hidden',
-      ),
-    ]);
-  }
-
   // move the cursor to the last legal and visible position before the node
   // with id nodeId.
   void _collapseAtLastVisibleTextNodePosition(
@@ -330,7 +277,7 @@ class NodeVisibilityReaction extends EditReaction {
 }
 
 class NodeVisibilityChangeEvent extends DocumentEdit {
-  NodeVisibilityChangeEvent(super.change);
+  const NodeVisibilityChangeEvent(super.change);
 
   @override
   String toString() => 'NodeVisibilityChangeEvent -> $change';

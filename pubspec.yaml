@@ -45,6 +45,7 @@ dev_dependencies:
   flutter_test_runners: ^0.0.4
   flutter_lints: ^6.0.0
   flutter_test_robots: ^1.2.1
+  super_keyboard: ^0.4.3
   mockito: ^5.4.5
   text_table: ^4.0.3
 
