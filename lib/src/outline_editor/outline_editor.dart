@@ -26,6 +26,7 @@ class OutlineEditor<T extends OutlineTreenode<T>> extends StatefulWidget {
     this.documentUnderlayBuilders = const [],
     this.keyboardActions,
     this.defaultTreenodeBuilder = basicOutlineTreenodeBuilder,
+    this.inputRole,
   });
 
   final ScrollController scrollController;
@@ -39,6 +40,11 @@ class OutlineEditor<T extends OutlineTreenode<T>> extends StatefulWidget {
   final List<SuperEditorLayerBuilder> documentUnderlayBuilders;
   final List<SuperEditorKeyboardAction>? keyboardActions;
   final TreenodeBuilder defaultTreenodeBuilder;
+
+  /// Passed to [SuperEditor.inputRole]. Give each editor that is on screen
+  /// at the same time its own role, otherwise super_editor reports duplicate
+  /// IME inputs (in debug mode) and the editors compete for the IME.
+  final String? inputRole;
 
   @override
   State<OutlineEditor<T>> createState() => _OutlineEditorState<T>();
@@ -62,6 +68,7 @@ class _OutlineEditorState<T extends OutlineTreenode<T>> extends State<OutlineEdi
       documentLayoutKey: _docLayoutKey,
       keyboardActions: widget.keyboardActions ?? defaultKeyboardActions,
       focusNode: widget.focusNode,
+      inputRole: widget.inputRole,
       componentBuilders: widget.componentBuilders ?? defaultComponentBuilders,
       customStylePhases: widget.customStylePhases,
       documentOverlayBuilders: widget.documentOverlayBuilders,

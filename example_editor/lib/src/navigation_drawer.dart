@@ -29,6 +29,15 @@ class OutlineExampleNavigationDrawer extends StatelessWidget {
         ListTile(
           title: const Text('tree document'),
           onTap: () {
+            // Already on this view: just close the drawer. Pushing the same
+            // view again would put two editors on screen during the route
+            // transition, which super_editor reports as duplicate IME inputs.
+            if (context.findAncestorWidgetOfExactType<
+                    OutlineTreeDocumentView>() !=
+                null) {
+              Navigator.pop(context);
+              return;
+            }
             Navigator.popAndPushNamed(
                 context, OutlineTreeDocumentView.routeName);
           },
