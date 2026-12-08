@@ -74,6 +74,8 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
     required this.textAlignment,
     required this.textDirection,
     required this.textStyleBuilder,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
   });
 
   @override
@@ -104,8 +106,11 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
   TextDirection textDirection;
   @override
   AttributionStyleBuilder textStyleBuilder;
-
   @override
+  int? maxLines;
+  @override
+  TextOverflow overflow;
+
   @override
   SingleColumnLayoutComponentViewModel copy() {
     return OutlineTitleComponentViewModel(
@@ -125,6 +130,8 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
       textDirection: textDirection,
       textStyleBuilder: textStyleBuilder,
       highlightWhenEmpty: highlightWhenEmpty,
+      maxLines: maxLines,
+      overflow: overflow,
     );
   }
 
@@ -148,7 +155,9 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
           textAlignment == other.textAlignment &&
           textDirection == other.textDirection &&
           textStyleBuilder == other.textStyleBuilder &&
-          highlightWhenEmpty == other.highlightWhenEmpty;
+          highlightWhenEmpty == other.highlightWhenEmpty &&
+          maxLines == other.maxLines &&
+          overflow == other.overflow;
 
   @override
   int get hashCode =>
@@ -167,7 +176,9 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
       textAlignment.hashCode ^
       textDirection.hashCode ^
       textStyleBuilder.hashCode ^
-      highlightWhenEmpty.hashCode;
+      highlightWhenEmpty.hashCode ^
+      maxLines.hashCode ^
+      overflow.hashCode;
 }
 
 class OutlineTitleComponentBuilder implements ComponentBuilder {
@@ -308,6 +319,8 @@ class OutlineTitleComponentState
       highlightWhenEmpty: widget.viewModel.highlightWhenEmpty,
       underlines: widget.viewModel.createUnderlines(),
       textDirection: widget.viewModel.textDirection,
+      maxLines: widget.viewModel.maxLines,
+      overflow: widget.viewModel.overflow,
       showDebugPaint: false,
     );
     final trailingBuilder = widget.viewModel.trailingWidgetsBuilder;

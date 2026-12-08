@@ -31,3 +31,5 @@ build/
 # other stuff
 .flutter-plugins
 .flutter-plugins-dependencies
+# FVM
+.fvm/
