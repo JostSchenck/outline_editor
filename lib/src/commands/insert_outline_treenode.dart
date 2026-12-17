@@ -142,13 +142,13 @@ class InsertOutlineTreenodeCommand<T extends OutlineTreenode<T>>
       for (int i = 0;
           i <
               newTreenode.subtreeList
-                  .expand((t) => [t.titleNode, ...t.contentNodes])
+                  .expand((t) => t.nodes)
                   .length;
           i++)
         DocumentEdit(
           NodeInsertedEvent(
             newTreenode.subtreeList
-                .expand((t) => [t.titleNode, ...t.contentNodes])
+                .expand((t) => t.nodes)
                 .toList()[i]
                 .id,
             newTitleNodeIndex + i,

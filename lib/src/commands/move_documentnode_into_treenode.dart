@@ -5,6 +5,7 @@ class MoveDocumentNodeIntoTreenodeRequest implements EditRequest {
     required this.documentNodeId,
     required this.targetTreenodeId,
     this.index = -1,
+    this.sectionKey,
   });
 
   final String documentNodeId;
@@ -13,13 +14,19 @@ class MoveDocumentNodeIntoTreenodeRequest implements EditRequest {
   /// If -1, will append the DocumentNode, else insert it at index.
   final int index;
 
+  /// If given, the node is moved into the [CompanionSection] with this key
+  /// of the target treenode instead of into its content.
+  final String? sectionKey;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is MoveDocumentNodeIntoTreenodeRequest &&
           runtimeType == other.runtimeType &&
           documentNodeId == other.documentNodeId &&
-          targetTreenodeId == other.targetTreenodeId;
+          targetTreenodeId == other.targetTreenodeId &&
+          index == other.index &&
+          sectionKey == other.sectionKey;
 
   @override
   int get hashCode =>
@@ -32,11 +39,13 @@ class MoveDocumentNodeIntoTreenodeCommand<T extends OutlineTreenode<T>>
     required this.documentNodeId,
     required this.targetTreenodeId,
     required this.index,
+    this.sectionKey,
   });
 
   final String documentNodeId;
   final String targetTreenodeId;
   final int index;
+  final String? sectionKey;
 
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
@@ -53,33 +62,35 @@ class MoveDocumentNodeIntoTreenodeCommand<T extends OutlineTreenode<T>>
     final documentNode = outlineDoc.root.getDocumentNodeById(documentNodeId) ??
         (throw Exception('DocumentNode $documentNodeId not found'));
 
-    final targetTreenode = outlineDoc.root.getTreenodeById(targetTreenodeId) ??
-        (throw Exception('Target treenode $targetTreenodeId not found'));
-
-    // 1. Remove from old treenode
-    final updatedSourceContent =
-        List<DocumentNode>.from(sourceTreenode.contentNodes)
-          ..removeWhere((node) => node.id == documentNodeId);
-    final updatedSourceTreenode =
-        sourceTreenode.copyWith(contentNodes: updatedSourceContent);
-
-    // 2. Insert into new treenode
-    final updatedTargetContent =
-        List<DocumentNode>.from(targetTreenode.contentNodes);
-    if (index >= 0 && index <= updatedTargetContent.length) {
-      updatedTargetContent.insert(index, documentNode);
-    } else {
-      updatedTargetContent.add(documentNode);
+    if (outlineDoc.root.getTreenodeById(targetTreenodeId) == null) {
+      throw Exception('Target treenode $targetTreenodeId not found');
     }
-    final updatedTargetTreenode =
-        targetTreenode.copyWith(contentNodes: updatedTargetContent);
+
+    // 1. Remove from old treenode (content or companion section)
+    final rootWithoutNode = currentRoot.replaceTreenodeById(sourceTreenode.id,
+        (p) => p.copyRemoveContentNode(docNodeId: documentNodeId));
+
+    // 2. Insert into new treenode (looked up again, as it may be the source)
+    final targetTreenode = rootWithoutNode.getTreenodeById(targetTreenodeId)!;
+    final T updatedTargetTreenode;
+    if (sectionKey != null) {
+      updatedTargetTreenode = targetTreenode.copyInsertNodeInCompanionSection(
+          sectionKey: sectionKey!, docNode: documentNode, atIndex: index);
+    } else {
+      final updatedTargetContent =
+          List<DocumentNode>.from(targetTreenode.contentNodes);
+      if (index >= 0 && index <= updatedTargetContent.length) {
+        updatedTargetContent.insert(index, documentNode);
+      } else {
+        updatedTargetContent.add(documentNode);
+      }
+      updatedTargetTreenode =
+          targetTreenode.copyWith(contentNodes: updatedTargetContent);
+    }
 
     // 3. Update the root
-    var newRoot = currentRoot
-        .replaceTreenodeById(
-            updatedSourceTreenode.id, (_) => updatedSourceTreenode)
-        .replaceTreenodeById(
-            updatedTargetTreenode.id, (_) => updatedTargetTreenode);
+    final newRoot = rootWithoutNode.replaceTreenodeById(
+        updatedTargetTreenode.id, (_) => updatedTargetTreenode);
 
     outlineDoc.root = newRoot;
 

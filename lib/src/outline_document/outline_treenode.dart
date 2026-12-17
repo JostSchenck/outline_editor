@@ -24,14 +24,21 @@ class DocumentNodePath {
 }
 
 /// Represents a treenode in the document structure. Each treenode contains
-/// a `titleNode` and a list of `contentNodes` that point to [DocumentNodes]
-/// that represent this one Treenode, and a list of other [OutlineTreenode]s
-/// as children.
+/// a `titleNode`, optionally some named [CompanionSection]s (e.g. notes), and
+/// a list of `contentNodes` that point to [DocumentNodes] that represent this
+/// one Treenode, and a list of other [OutlineTreenode]s as children.
+///
+/// In presentation order, a treenode's own [DocumentNode]s are: the title,
+/// then the nodes of each companion section in list order, then the content
+/// nodes (see [nodes]).
 abstract class OutlineTreenode<
         T extends OutlineTreenode<T>> /*extends ChangeNotifier */
     with
         Iterable<DocumentNode> {
   final TitleNode titleNode;
+
+  /// Named areas between title and content, see [CompanionSection].
+  final UnmodifiableListView<CompanionSection> companionSections;
   final UnmodifiableListView<DocumentNode> contentNodes;
   final UnmodifiableListView<T> children;
 
@@ -46,12 +53,22 @@ abstract class OutlineTreenode<
   OutlineTreenode({
     required this.id,
     required this.titleNode,
+    final List<CompanionSection>? companionSections,
     final List<DocumentNode>? contentNodes,
     final List<T>? children,
     this.isCollapsed = false,
     this.hasContentHidden = false,
     Map<String, dynamic>? metadata,
-  })  : contentNodes = UnmodifiableListView(contentNodes ?? []),
+  })  : assert(
+          (companionSections ?? [])
+                  .map((s) => s.key)
+                  .toSet()
+                  .length ==
+              (companionSections ?? []).length,
+          'companion section keys must be unique within a treenode',
+        ),
+        companionSections = UnmodifiableListView(companionSections ?? []),
+        contentNodes = UnmodifiableListView(contentNodes ?? []),
         children = UnmodifiableListView(children ?? []),
         metadata = UnmodifiableMapView(metadata ?? {});
 
@@ -61,6 +78,7 @@ abstract class OutlineTreenode<
   T copyWith({
     String? id,
     TitleNode? titleNode,
+    List<CompanionSection>? companionSections,
     List<DocumentNode>? contentNodes,
     List<T>? children,
     bool? isCollapsed,
@@ -92,25 +110,117 @@ abstract class OutlineTreenode<
     return copyWith(children: newChildren);
   }
 
-  /// Entfernt einen content node per ID
+  /// Entfernt einen content node per ID (auch aus den Begleitbereichen).
   T copyRemoveContentNode({
     required String docNodeId,
   }) {
     final newContentNodes =
         contentNodes.where((c) => c.id != docNodeId).toList();
-    return copyWith(contentNodes: newContentNodes);
+    return copyWith(
+      companionSections: [
+        for (final section in companionSections)
+          section.nodes.any((n) => n.id == docNodeId)
+              ? section.copyWith(
+                  nodes: section.nodes.where((n) => n.id != docNodeId).toList())
+              : section,
+      ],
+      contentNodes: newContentNodes,
+    );
   }
 
-  /// Replaces a DocumentNode in contentNodes by id
+  /// Replaces a DocumentNode in contentNodes or in a companion section by id
   T copyReplaceContentNodeInTreenode({required DocumentNode replaceNode}) {
     final index = contentNodes.indexWhere((n) => n.id == replaceNode.id);
-    if (index == -1) {
+    if (index != -1) {
+      final updatedContent = [...contentNodes];
+      updatedContent[index] = replaceNode;
+      return copyWith(contentNodes: updatedContent);
+    }
+    final section = companionSectionContaining(replaceNode.id);
+    if (section == null) {
       throw Exception(
           'copyReplaceContentNodeInTreenode, but content node not found in treenode');
     }
-    final updatedContent = [...contentNodes];
-    updatedContent[index] = replaceNode;
-    return copyWith(contentNodes: updatedContent);
+    final updatedNodes = [...section.nodes];
+    updatedNodes[updatedNodes.indexWhere((n) => n.id == replaceNode.id)] =
+        replaceNode;
+    return copyWithCompanionSection(section.copyWith(nodes: updatedNodes));
+  }
+
+  /// Returns the companion section with the given [key], or null.
+  CompanionSection? companionSection(String key) =>
+      companionSections.firstWhereOrNull((s) => s.key == key);
+
+  /// Returns the companion section holding the [DocumentNode] with
+  /// [docNodeId], or null if it is the title, a content node or not part of
+  /// this treenode.
+  CompanionSection? companionSectionContaining(String docNodeId) =>
+      companionSections
+          .firstWhereOrNull((s) => s.nodes.any((n) => n.id == docNodeId));
+
+  /// Returns the area of this treenode that holds the [DocumentNode] with
+  /// [docNodeId]: [titleAreaKey], the key of a companion section or
+  /// [contentAreaKey]. Returns null if the node is not one of this treenode's
+  /// own nodes.
+  String? areaOf(String docNodeId) {
+    if (titleNode.id == docNodeId) return titleAreaKey;
+    if (contentNodes.any((n) => n.id == docNodeId)) return contentAreaKey;
+    return companionSectionContaining(docNodeId)?.key;
+  }
+
+  /// Returns a copy in which the companion section with the key of [section]
+  /// is replaced by [section]; if there is no such section yet, [section] is
+  /// appended after the existing ones.
+  T copyWithCompanionSection(CompanionSection section) {
+    final index = companionSections.indexWhere((s) => s.key == section.key);
+    final updated = [...companionSections];
+    if (index == -1) {
+      updated.add(section);
+    } else {
+      updated[index] = section;
+    }
+    return copyWith(companionSections: updated);
+  }
+
+  /// Inserts [docNode] into the companion section with [sectionKey] at
+  /// [atIndex] (or at its end). Creates the section if it does not exist.
+  T copyInsertNodeInCompanionSection({
+    required String sectionKey,
+    required DocumentNode docNode,
+    int? atIndex,
+  }) {
+    assert(docNode is! TitleNode);
+    final section =
+        companionSection(sectionKey) ?? CompanionSection(key: sectionKey);
+    final nodes = [...section.nodes];
+    final index =
+        atIndex == null || atIndex < 0 || atIndex > nodes.length
+            ? nodes.length
+            : atIndex;
+    nodes.insert(index, docNode);
+    return copyWithCompanionSection(section.copyWith(nodes: nodes));
+  }
+
+  /// Inserts [docNode] directly after the existing (non-title) node with
+  /// [existingNodeId], in the same area (companion section or content).
+  T copyInsertNodeAfterInSameArea({
+    required String existingNodeId,
+    required DocumentNode docNode,
+  }) {
+    final contentIndex = contentNodes.indexWhere((n) => n.id == existingNodeId);
+    if (contentIndex != -1) {
+      return copyInsertDocumentNode(docNode: docNode, atIndex: contentIndex + 1);
+    }
+    final section = companionSectionContaining(existingNodeId);
+    if (section == null) {
+      throw Exception(
+          'copyInsertNodeAfterInSameArea: $existingNodeId not found in treenode');
+    }
+    return copyInsertNodeInCompanionSection(
+      sectionKey: section.key,
+      docNode: docNode,
+      atIndex: section.nodes.indexWhere((n) => n.id == existingNodeId) + 1,
+    );
   }
 
   /// Fügt oder ändert einen Metadata-Eintrag
@@ -151,6 +261,7 @@ abstract class OutlineTreenode<
   T copyWithDeep({
     String? id,
     TitleNode? titleNode,
+    List<CompanionSection>? companionSections,
     List<DocumentNode>? contentNodes,
     List<T>? children,
     bool? isCollapsed,
@@ -255,8 +366,7 @@ abstract class OutlineTreenode<
   /// Returns both the treenode that contains [docNode], and its path, or null if not found
   ({T treenode, TreenodePath path})? getTreenodeContainingDocumentNode(
       String docNodeId) {
-    if (titleNode.id == docNodeId ||
-        contentNodes.any((n) => n.id == docNodeId)) {
+    if (nodes.any((n) => n.id == docNodeId)) {
       return (treenode: this as T, path: []);
     }
     for (int i = 0; i < children.length; i++) {
@@ -343,7 +453,13 @@ abstract class OutlineTreenode<
     return '[OutlineTreenode $shortenedId $shortenedTitle ${contentNodes.length} content nodes, ${children.length} children]';
   }
 
-  List<DocumentNode> get nodes => [titleNode, ...contentNodes];
+  /// This treenode's own [DocumentNode]s in presentation order: title,
+  /// companion sections, content.
+  List<DocumentNode> get nodes => [
+        titleNode,
+        for (final section in companionSections) ...section.nodes,
+        ...contentNodes,
+      ];
 
   void traverseUpDown(void Function(T treenode) visitor) {
     visitor(this as T);
@@ -401,8 +517,7 @@ abstract class OutlineTreenode<
 
   List<DocumentNode> get nodesSubtree {
     return [
-      titleNode,
-      ...contentNodes,
+      ...nodes,
       ...nodesChildren,
     ];
   }
@@ -546,6 +661,11 @@ abstract class OutlineTreenode<
     // treenode is collapsed; don't hide the title node:
     if (docNodePath!.docNodeIndex != 0 &&
         (result.treenode.isCollapsed || result.treenode.hasContentHidden)) {
+      return false;
+    }
+    // Hide nodes of a companion section that is folded away in this treenode:
+    if (result.treenode.companionSectionContaining(docNodeId)?.isHidden ==
+        true) {
       return false;
     }
     return isTreenodeVisibleByPath(result.path);
@@ -724,6 +844,15 @@ abstract class OutlineTreenode<
     if (!titleNode.hasEquivalentContent(other.titleNode)) return false;
     if (contentNodes.length != other.contentNodes.length) {
       return false;
+    }
+    if (companionSections.length != other.companionSections.length) {
+      return false;
+    }
+    for (int i = 0; i < companionSections.length; i++) {
+      if (!companionSections[i]
+          .hasEquivalentContent(other.companionSections[i])) {
+        return false;
+      }
     }
     if (children.length != other.children.length) {
       return false;

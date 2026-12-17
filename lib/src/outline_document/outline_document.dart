@@ -192,10 +192,64 @@ abstract mixin class OutlineDocument<T extends OutlineTreenode<T>>
 
   void setHidden(String documentNodeId, bool isHidden);
 
+  /// Keys of companion sections that are currently hidden in all treenodes
+  /// (eg. all notes switched off), see [CompanionSection].
+  Set<String> get globallyHiddenSectionKeys => const {};
+
+  /// Returns the area of its treenode that holds the [DocumentNode] with
+  /// [docNodeId]: [titleAreaKey], the key of a [CompanionSection] or
+  /// [contentAreaKey]. Useful for component builders that style areas
+  /// differently.
+  String getAreaOfDocumentNode(String docNodeId) =>
+      getTreenodeForDocumentNodeId(docNodeId).treenode.areaOf(docNodeId)!;
+
+  /// Whether the two [DocumentNode]s belong to the same treenode and the
+  /// same area of it (title, one companion section or content). Editing
+  /// operations like merging paragraphs must not cross such a border.
+  bool areInSameArea(String docNodeId1, String docNodeId2) {
+    final tn1 = root.getTreenodeContainingDocumentNode(docNodeId1)?.treenode;
+    final tn2 = root.getTreenodeContainingDocumentNode(docNodeId2)?.treenode;
+    if (tn1 == null || tn2 == null || tn1.id != tn2.id) return false;
+    return tn1.areaOf(docNodeId1) == tn2.areaOf(docNodeId2);
+  }
+
   /// Return visibility of the [DocumentNode] with the given id, taking
   /// folding state of tree nodes as well as document nodes into account.
   bool isVisible(String documentNodeId) {
+    if (globallyHiddenSectionKeys.isNotEmpty) {
+      final section = getTreenodeForDocumentNodeId(documentNodeId)
+          .treenode
+          .companionSectionContaining(documentNodeId);
+      if (section != null &&
+          globallyHiddenSectionKeys.contains(section.key)) {
+        return false;
+      }
+    }
     return root.isDocumentNodeVisible(documentNodeId);
+  }
+
+  /// Returns the nearest visible [DocumentNode] before the node with
+  /// [docNodeId], or null.
+  DocumentNode? getPreviousVisibleDocumentNode(String docNodeId) {
+    final nodes = toList();
+    for (var i = nodes.indexWhere((n) => n.id == docNodeId) - 1; i >= 0; i--) {
+      final node = nodes[i];
+      if (isVisible(node.id)) return node;
+    }
+    return null;
+  }
+
+  /// Returns the nearest visible [DocumentNode] after the node with
+  /// [docNodeId], or null.
+  DocumentNode? getFollowingVisibleDocumentNode(String docNodeId) {
+    final nodes = toList();
+    final start = nodes.indexWhere((n) => n.id == docNodeId);
+    if (start == -1) return null;
+    for (var i = start + 1; i < nodes.length; i++) {
+      final node = nodes[i];
+      if (isVisible(node.id)) return node;
+    }
+    return null;
   }
 
   /// Returns the last visible [DocumentNode] in the document before `pos`, or the node

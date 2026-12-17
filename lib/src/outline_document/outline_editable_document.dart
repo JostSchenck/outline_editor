@@ -19,9 +19,11 @@ class OutlineEditableDocument<T extends OutlineTreenode<T>>
     List<T>? rootTreeNodes,
   }) : // we take care that the logical root is empty, so that insertion logic works later
         _root = logicalRoot != null
-            ? logicalRoot.copyWith(titleNode: null, contentNodes: [])
+            ? logicalRoot.copyWith(
+                titleNode: null, companionSections: [], contentNodes: [])
             : treenodeBuilder(id: 'root').copyWith(
                 titleNode: null,
+                companionSections: [],
                 contentNodes: [],
                 children: rootTreeNodes) as T {
     _resetRoot = root.copyWith();
@@ -278,9 +280,22 @@ class OutlineEditableDocument<T extends OutlineTreenode<T>>
           (p) => p.copyWith(contentNodes: [...p.contentNodes, node]));
       return;
     }
-    // okay, index pointed to a simple content node:
-    // minus 1, as a 0 path always points to the title node
-    final cnIndex = index - getNodeIndexById(treenode.titleNode.id) - 1;
+    // okay, index pointed to a node in a companion section or in the
+    // content; insert before it in the same area:
+    final section = treenode.companionSectionContaining(existingNode.id);
+    if (section != null) {
+      root = _root.replaceTreenodeById(
+          treenode.id,
+          (p) => p.copyInsertNodeInCompanionSection(
+                sectionKey: section.key,
+                docNode: node,
+                atIndex:
+                    section.nodes.indexWhere((n) => n.id == existingNode.id),
+              ));
+      return;
+    }
+    final cnIndex =
+        treenode.contentNodes.indexWhere((n) => n.id == existingNode.id);
     root = _root.replaceTreenodeById(treenode.id,
         (p) => p.copyInsertDocumentNode(docNode: node, atIndex: cnIndex));
   }
@@ -310,12 +325,53 @@ class OutlineEditableDocument<T extends OutlineTreenode<T>>
   /// existingNode is the last DocumentNode in a Treenode, newNode will be
   /// appended to this Treenode, not inserted before the following.
   /// TitleNodes must not be inserted with this method.
+  ///
+  /// If existingNode belongs to a companion section, newNode is inserted into
+  /// the same section (eg. when a paragraph of notes is split by Enter). If
+  /// existingNode is a TitleNode, newNode becomes the first content node.
   @override
   void insertNodeAfter({
     required String existingNodeId,
     required DocumentNode newNode,
   }) {
-    insertNodeAt(getNodeIndexById(existingNodeId) + 1, newNode);
+    if (newNode is TitleNode) {
+      throw Exception('A TitleNode must not be inserted using insertNodeXXX'
+          ' methods; instead, a Treenode must be inserted explicitly');
+    }
+    final result = _root.getTreenodeContainingDocumentNode(existingNodeId);
+    if (result == null) {
+      outlineDocLog.warning(
+          'insertNodeAfter: existing node $existingNodeId not found');
+      return;
+    }
+    final treenode = result.treenode;
+    if (treenode.titleNode.id == existingNodeId) {
+      root = _root.replaceTreenodeById(treenode.id,
+          (p) => p.copyInsertDocumentNode(docNode: newNode, atIndex: 0));
+      return;
+    }
+    root = _root.replaceTreenodeById(
+        treenode.id,
+        (p) => p.copyInsertNodeAfterInSameArea(
+            existingNodeId: existingNodeId, docNode: newNode));
+  }
+
+  final Set<String> _globallyHiddenSectionKeys = {};
+
+  @override
+  Set<String> get globallyHiddenSectionKeys =>
+      Set.unmodifiable(_globallyHiddenSectionKeys);
+
+  /// Hides or shows the companion sections with [sectionKey] in all
+  /// treenodes. This is view state, not part of the document content; use
+  /// [SetCompanionSectionHiddenGloballyRequest] from within an editor so
+  /// that the layout updates.
+  void setCompanionSectionHiddenGlobally(String sectionKey, bool isHidden) {
+    if (isHidden) {
+      _globallyHiddenSectionKeys.add(sectionKey);
+    } else {
+      _globallyHiddenSectionKeys.remove(sectionKey);
+    }
   }
 
   @override

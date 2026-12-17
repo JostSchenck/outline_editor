@@ -6,6 +6,7 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
   BasicOutlineTreenode({
     required super.id,
     required super.titleNode,
+    super.companionSections,
     super.contentNodes,
     super.children,
     super.isCollapsed,
@@ -17,6 +18,7 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
   BasicOutlineTreenode copyWith({
     String? id,
     TitleNode? titleNode,
+    List<CompanionSection>? companionSections,
     List<DocumentNode>? contentNodes,
     List<BasicOutlineTreenode>? children,
     bool? isCollapsed,
@@ -26,6 +28,7 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
     return BasicOutlineTreenode(
       id: id ?? this.id,
       titleNode: titleNode ?? this.titleNode.copy() as TitleNode,
+      companionSections: companionSections ?? [...this.companionSections],
       contentNodes: contentNodes ?? [...this.contentNodes],
       children: children ?? this.children.map((c) => c.copyWith()).toList(),
       isCollapsed: isCollapsed ?? this.isCollapsed,
@@ -40,6 +43,7 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
   BasicOutlineTreenode copyWithDeep({
     String? id,
     TitleNode? titleNode,
+    List<CompanionSection>? companionSections,
     List<DocumentNode>? contentNodes,
     List<BasicOutlineTreenode>? children,
     bool? isCollapsed,
@@ -49,6 +53,8 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
     return BasicOutlineTreenode(
       id: id ?? this.id,
       titleNode: titleNode ?? this.titleNode.copy() as TitleNode,
+      companionSections: companionSections ??
+          this.companionSections.map((s) => s.copyWithDeep()).toList(),
       contentNodes: contentNodes ??
           this.contentNodes.map((n) => (n as TextNode).copy()).toList(),
       children: children ?? this.children.map((t) => t.copyWithDeep()).toList(),
@@ -67,6 +73,8 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
         other.isCollapsed == isCollapsed &&
         other.hasContentHidden == hasContentHidden &&
         const DeepCollectionEquality()
+            .equals(other.companionSections, companionSections) &&
+        const DeepCollectionEquality()
             .equals(other.contentNodes, contentNodes) &&
         const DeepCollectionEquality().equals(other.children, children) &&
         const DeepCollectionEquality().equals(other.metadata, metadata);
@@ -76,6 +84,7 @@ class BasicOutlineTreenode extends OutlineTreenode<BasicOutlineTreenode> {
   int get hashCode =>
       id.hashCode ^
       titleNode.hashCode ^
+      companionSections.hashCode ^
       contentNodes.hashCode ^
       children.hashCode ^
       isCollapsed.hashCode ^

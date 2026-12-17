@@ -50,6 +50,17 @@ class MergeOutlineTreenodesCommand<T extends OutlineTreenode<T>>
     final mergedTreenode = outlineDoc.root.getTreenodeById(mergedTreenodeId) ??
         (throw Exception('Treenode to merge $mergedTreenodeId not found'));
 
+    // append the nodes of each companion section to the section with the same
+    // key in the node merged into
+    for (final section in [...mergedTreenode.companionSections]) {
+      for (final docNode in [...section.nodes]) {
+        executor.executeCommand(MoveDocumentNodeIntoTreenodeCommand<T>(
+            documentNodeId: docNode.id,
+            targetTreenodeId: treenodeMergedInto.id,
+            index: -1,
+            sectionKey: section.key));
+      }
+    }
     // append all documentNodes of the merged node one after one to the node merged into
     for (final docNode in [...mergedTreenode.contentNodes]) {
       executor.executeCommand(MoveDocumentNodeIntoTreenodeCommand<T>(

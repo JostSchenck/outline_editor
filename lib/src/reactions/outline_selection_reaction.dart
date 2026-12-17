@@ -35,12 +35,14 @@ class OutlineSelectionReaction<T extends OutlineTreenode<T>>
     final extentDocNode = outlineDoc.getNodeById(selection.extent.nodeId);
     final selectionAffinity = selection.calculateAffinity(outlineDoc);
     if (baseTreenode.id == extentTreenode.id) {
-      // we're in the same treenode. If we span content as well as title, span
-      // whole treenode.
-      final contentAndTitleSelected =
-          (baseDocNode is TitleNode && extentDocNode is! TitleNode) ||
-              (baseDocNode is! TitleNode && extentDocNode is TitleNode);
-      if (contentAndTitleSelected) {
+      // we're in the same treenode. If we span more than one area (title,
+      // companion sections, content), span whole treenode, so that no
+      // paragraphs of different areas get merged.
+      final severalAreasSelected = baseDocNode != null &&
+          extentDocNode != null &&
+          baseTreenode.areaOf(baseDocNode.id) !=
+              baseTreenode.areaOf(extentDocNode.id);
+      if (severalAreasSelected) {
         stretchSelection(
           requestDispatcher: requestDispatcher,
           document: outlineDoc,
@@ -120,15 +122,9 @@ extension OutlineTreenodePositionExtension on OutlineTreenode {
   DocumentPosition get firstPosition => DocumentPosition(
       nodeId: titleNode.id, nodePosition: const TextNodePosition(offset: 0));
 
-  DocumentPosition get lastPosition => contentNodes.isEmpty
-      ? DocumentPosition(
-          nodeId: titleNode.id,
-          nodePosition:
-              TextNodePosition(offset: titleNode.text.toPlainText().length))
-      : DocumentPosition(
-          nodeId: contentNodes.last.id,
-          nodePosition: TextNodePosition(
-              offset:
-                  (contentNodes.last as TextNode).text.toPlainText().length),
-        );
+  DocumentPosition get lastPosition => DocumentPosition(
+        nodeId: nodes.last.id,
+        nodePosition: TextNodePosition(
+            offset: (nodes.last as TextNode).text.toPlainText().length),
+      );
 }

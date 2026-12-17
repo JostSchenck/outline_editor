@@ -120,7 +120,7 @@ ExecutionInstruction
   if (textNode is TitleNode) {
     // if at the beginning of a non-empty title node, just move caret to the end of the
     // preceding node. If the title node is empty, merge treenodes.
-    final nodeBefore = outlineDoc.getNodeBefore(textNode);
+    final nodeBefore = outlineDoc.getPreviousVisibleDocumentNode(textNode.id);
     if (nodeBefore == null || nodeBefore is! TextNode) {
       return ExecutionInstruction.haltExecution;
     }
@@ -153,6 +153,30 @@ ExecutionInstruction
     return ExecutionInstruction.haltExecution;
   } else {
     final nodeBefore = outlineDoc.getNodeBefore(textNode);
+    if (nodeBefore != null &&
+        !outlineDoc.areInSameArea(textNode.id, nodeBefore.id)) {
+      // At the start of an area (companion section or content): never merge
+      // with the area before, just move the caret to the end of the nearest
+      // visible node before (eg. the title).
+      final target =
+          outlineDoc.getPreviousVisibleDocumentNode(textNode.id) ?? nodeBefore;
+      if (target is! TextNode) return ExecutionInstruction.haltExecution;
+      editContext.editor.execute([
+        ChangeSelectionRequest(
+          DocumentSelection.collapsed(
+              position: DocumentPosition(
+                  nodeId: target.id,
+                  nodePosition: TextNodePosition(
+                      offset: target.text.toPlainText().length))),
+          SelectionChangeType.deleteContent,
+          'Backspace pressed',
+        ),
+        // delete empty paragraph on backspace
+        if ((textNode as TextNode).text.toPlainText().isEmpty)
+          DeleteNodeRequest(nodeId: textNode.id),
+      ]);
+      return ExecutionInstruction.haltExecution;
+    }
     if (nodeBefore is TitleNode) {
       editContext.editor.execute([
         ChangeSelectionRequest(
@@ -217,13 +241,15 @@ ExecutionInstruction
   }
   if (textNode is TitleNode) {
     // if at the end of a non-empty TitleNode, just move caret to the
-    // beginning of the following node. If the treenode is considered empty,
-    // delete it (possibly lifting children up in the hierarchy).
+    // beginning of the following visible node. If the treenode is considered
+    // empty, delete it (possibly lifting children up in the hierarchy).
+    final target =
+        outlineDoc.getFollowingVisibleDocumentNode(textNode.id) ?? nodeAfter;
     editContext.editor.execute([
       ChangeSelectionRequest(
         DocumentSelection.collapsed(
             position: DocumentPosition(
-          nodeId: nodeAfter.id,
+          nodeId: target.id,
           nodePosition: const TextNodePosition(offset: 0),
         )),
         SelectionChangeType.placeCaret,
@@ -236,12 +262,16 @@ ExecutionInstruction
     ]);
     return ExecutionInstruction.haltExecution;
   } else {
-    if (nodeAfter is TitleNode) {
+    if (!outlineDoc.areInSameArea(textNode.id, nodeAfter.id)) {
+      // At the end of an area: never merge with the next area or treenode,
+      // just move the caret to the next visible node.
+      final target =
+          outlineDoc.getFollowingVisibleDocumentNode(textNode.id) ?? nodeAfter;
       editContext.editor.execute([
         ChangeSelectionRequest(
           DocumentSelection.collapsed(
               position: DocumentPosition(
-                  nodeId: nodeAfter.id,
+                  nodeId: target.id,
                   nodePosition: const TextNodePosition(offset: 0))),
           SelectionChangeType.deleteContent,
           'Backspace pressed',
@@ -309,7 +339,25 @@ ExecutionInstruction enterInOutlineTreeDocument<T extends OutlineTreenode<T>>(
     if (textNodePosition.offset <= textNode.text.length) {
       // Enter pressed somewhere else in a title node: Jump to start of content,
       // if content isn't hidden globally:
-      if (!hideTextGlobally()) {
+      // The first visible node after the title in this treenode, eg. in a
+      // companion section:
+      final firstVisibleOwnNode = outlineTreenode.nodes
+          .skip(1)
+          .where((n) => outlineDoc.isVisible(n.id))
+          .firstOrNull;
+      if (!hideTextGlobally() && firstVisibleOwnNode != null) {
+        editContext.editor.execute([
+          ChangeSelectionRequest(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(
+                  nodeId: firstVisibleOwnNode.id,
+                  nodePosition: firstVisibleOwnNode.beginningPosition,
+                ),
+              ),
+              SelectionChangeType.insertContent,
+              'jumped to first node after title'),
+        ]);
+      } else if (!hideTextGlobally()) {
         if (outlineTreenode.contentNodes.isEmpty) {
           // ... inserting a ParagraphNode, as there are no content nodes
           final newParagraphNode =
@@ -413,7 +461,9 @@ ExecutionInstruction
     return ExecutionInstruction.haltExecution;
   }
 
-  if (curDocNode is! TitleNode) {
+  // Only content nodes can split a treenode; in the title or a companion
+  // section, a new treenode is inserted without splitting.
+  if (tnResult.treenode.contentNodes.contains(curDocNode)) {
     if (curDocNode != tnResult.treenode.contentNodes.first &&
         curDocNode != tnResult.treenode.contentNodes.last) {
       // more than two nodes and we're inbetween. So we can tell this treenode
