@@ -323,6 +323,17 @@ ExecutionInstruction enterInOutlineTreeDocument<T extends OutlineTreenode<T>>(
   final textNodePosition = selection.base.nodePosition as TextNodePosition;
   final textNode = outlineDoc.getNodeById(selection.base.nodeId) as TextNode;
 
+  if (outlineTreenode.companionSectionContaining(textNode.id) != null) {
+    // Enter in a companion section leaves it and continues in the content;
+    // Shift+Enter adds another paragraph to the section. With the content
+    // hidden, there is nothing to jump to: Enter then adds a paragraph, too.
+    if (hideTextGlobally() || outlineTreenode.hasContentHidden) {
+      return ExecutionInstruction.continueExecution;
+    }
+    _jumpToStartOfContent(editContext, outlineTreenode);
+    return ExecutionInstruction.haltExecution;
+  }
+
   if (textNode is TitleNode) {
     if (textNodePosition.offset == 0 && textNode.text.isNotEmpty) {
       // enter pressed at the start of a title node with text in it --
@@ -337,60 +348,10 @@ ExecutionInstruction enterInOutlineTreeDocument<T extends OutlineTreenode<T>>(
       return ExecutionInstruction.haltExecution;
     }
     if (textNodePosition.offset <= textNode.text.length) {
-      // Enter pressed somewhere else in a title node: Jump to start of content,
-      // if content isn't hidden globally:
-      // The first visible node after the title in this treenode, eg. in a
-      // companion section:
-      final firstVisibleOwnNode = outlineTreenode.nodes
-          .skip(1)
-          .where((n) => outlineDoc.isVisible(n.id))
-          .firstOrNull;
-      if (!hideTextGlobally() && firstVisibleOwnNode != null) {
-        editContext.editor.execute([
-          ChangeSelectionRequest(
-              DocumentSelection.collapsed(
-                position: DocumentPosition(
-                  nodeId: firstVisibleOwnNode.id,
-                  nodePosition: firstVisibleOwnNode.beginningPosition,
-                ),
-              ),
-              SelectionChangeType.insertContent,
-              'jumped to first node after title'),
-        ]);
-      } else if (!hideTextGlobally()) {
-        if (outlineTreenode.contentNodes.isEmpty) {
-          // ... inserting a ParagraphNode, as there are no content nodes
-          final newParagraphNode =
-              ParagraphNode(id: uuid.v4(), text: AttributedText(''));
-          editContext.editor.execute([
-            InsertDocumentNodeInOutlineTreenodeRequest(
-              documentNode: newParagraphNode,
-              outlineTreenodeId: outlineTreenode.id,
-            ),
-            ChangeSelectionRequest(
-                DocumentSelection.collapsed(
-                  position: DocumentPosition(
-                    nodeId: newParagraphNode.id,
-                    nodePosition: const TextNodePosition(offset: 0),
-                  ),
-                ),
-                SelectionChangeType.insertContent,
-                'jumped to content')
-          ]);
-        } else {
-          // jump to existing content node, nothing to insert
-          editContext.editor.execute([
-            ChangeSelectionRequest(
-                DocumentSelection.collapsed(
-                  position: DocumentPosition(
-                    nodeId: outlineTreenode.contentNodes.first.id,
-                    nodePosition: const TextNodePosition(offset: 0),
-                  ),
-                ),
-                SelectionChangeType.insertContent,
-                'jumped to content'),
-          ]);
-        }
+      // Enter pressed somewhere else in a title node: Jump to start of content
+      // (never into a companion section), if content isn't hidden globally:
+      if (!hideTextGlobally()) {
+        _jumpToStartOfContent(editContext, outlineTreenode);
       } else {
         // content is globally hidden, create a new sibling treenode
         editContext.editor.execute([
@@ -430,6 +391,44 @@ ExecutionInstruction enterInOutlineTreeDocument<T extends OutlineTreenode<T>>(
     return ExecutionInstruction.haltExecution;
   }
   return ExecutionInstruction.continueExecution;
+}
+
+/// Moves the caret to the start of the first content node of
+/// [outlineTreenode], inserting an empty paragraph if there is no content yet.
+void _jumpToStartOfContent(
+    SuperEditorContext editContext, OutlineTreenode<dynamic> outlineTreenode) {
+  if (outlineTreenode.contentNodes.isEmpty) {
+    final newParagraphNode =
+        ParagraphNode(id: uuid.v4(), text: AttributedText(''));
+    editContext.editor.execute([
+      InsertDocumentNodeInOutlineTreenodeRequest(
+        documentNode: newParagraphNode,
+        outlineTreenodeId: outlineTreenode.id,
+      ),
+      ChangeSelectionRequest(
+          DocumentSelection.collapsed(
+            position: DocumentPosition(
+              nodeId: newParagraphNode.id,
+              nodePosition: const TextNodePosition(offset: 0),
+            ),
+          ),
+          SelectionChangeType.insertContent,
+          'jumped to content'),
+    ]);
+    return;
+  }
+  final firstContentNode = outlineTreenode.contentNodes.first;
+  editContext.editor.execute([
+    ChangeSelectionRequest(
+        DocumentSelection.collapsed(
+          position: DocumentPosition(
+            nodeId: firstContentNode.id,
+            nodePosition: firstContentNode.beginningPosition,
+          ),
+        ),
+        SelectionChangeType.insertContent,
+        'jumped to content'),
+  ]);
 }
 
 ExecutionInstruction
@@ -504,6 +503,11 @@ ExecutionInstruction
     return ExecutionInstruction.continueExecution;
   }
   if (HardwareKeyboard.instance.isShiftPressed) {
+    if (tnResult.treenode.companionSectionContaining(curDocNode.id) != null) {
+      // Shift+Enter in a companion section: another paragraph in the section.
+      editContext.editor.execute([InsertNewlineAtCaretRequest()]);
+      return ExecutionInstruction.haltExecution;
+    }
     if (selection.isCollapsed) {
       editContext.editor.execute([
         InsertOutlineTreenodeRequest<T>(

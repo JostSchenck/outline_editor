@@ -35,13 +35,52 @@ void main() {
     }
 
     testWidgetsOnWindowsAndLinux(
-      'Enter at the end of a note adds a paragraph to the notes',
+      'Shift+Enter in a note adds a paragraph to the notes',
       (tester) async {
-        final (doc, _) = await pumpDoc(tester, _caret('note2', 10));
+        final (doc, editContext) = await pumpDoc(tester, _caret('note2', 10));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
         final tree1 = doc.getTreenodeById('tree1');
         expect(tree1.companionSection(notesKey)!.nodes.length, 3);
         expect(ids(tree1.contentNodes), ['par1']);
+        expect(doc.root.children.length, 2);
+        expect(
+          tree1.companionSectionContaining(
+            editContext.composer.selection!.extent.nodeId,
+          ),
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgetsOnWindowsAndLinux(
+      'Enter in a note jumps to the start of the content',
+      (tester) async {
+        final (doc, editContext) = await pumpDoc(tester, _caret('note1', 3));
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        final tree1 = doc.getTreenodeById('tree1');
+        expect(tree1.companionSection(notesKey)!.nodes.length, 2);
+        expect(_text(doc, 'note1'), 'Notiz eins');
+        expect(editContext.composer.selection!.extent.nodeId, 'par1');
+        expect(
+          editContext.composer.selection!.extent.nodePosition,
+          const TextNodePosition(offset: 0),
+        );
+      },
+    );
+
+    testWidgetsOnWindowsAndLinux(
+      'Enter in a note adds a paragraph when the content is hidden',
+      (tester) async {
+        final (doc, editContext) = await pumpDoc(tester, _caret('note2', 10));
+        editContext.editor.execute([
+          HideShowContentNodesRequest(treeNodeId: 'tree1', hideContent: true),
+        ]);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        final tree1 = doc.getTreenodeById('tree1');
+        expect(tree1.companionSection(notesKey)!.nodes.length, 3);
       },
     );
 
@@ -78,11 +117,11 @@ void main() {
     );
 
     testWidgetsOnWindowsAndLinux(
-      'Enter in a title jumps to the first visible node after it',
+      'Enter in a title jumps to the content, past the notes',
       (tester) async {
         final (_, editContext) = await pumpDoc(tester, _caret('title1', 2));
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        expect(editContext.composer.selection!.extent.nodeId, 'note1');
+        expect(editContext.composer.selection!.extent.nodeId, 'par1');
       },
     );
 

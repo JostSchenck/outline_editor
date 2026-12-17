@@ -657,15 +657,18 @@ abstract class OutlineTreenode<
           'isDocumentNodeVisible called on id that does not exist in this tree');
     }
     final docNodePath = getDocumentNodePathById(docNodeId);
-    // Hide DocumentNodes if content is supposed to be hidden, of if the
-    // treenode is collapsed; don't hide the title node:
-    if (docNodePath!.docNodeIndex != 0 &&
-        (result.treenode.isCollapsed || result.treenode.hasContentHidden)) {
+    // Hide DocumentNodes if the treenode is collapsed; don't hide the title
+    // node:
+    if (docNodePath!.docNodeIndex != 0 && result.treenode.isCollapsed) {
       return false;
     }
-    // Hide nodes of a companion section that is folded away in this treenode:
-    if (result.treenode.companionSectionContaining(docNodeId)?.isHidden ==
-        true) {
+    final section = result.treenode.companionSectionContaining(docNodeId);
+    if (section != null) {
+      // Companion sections have their own hidden state, independent of
+      // hasContentHidden:
+      if (section.isHidden) return false;
+    } else if (docNodePath.docNodeIndex != 0 &&
+        result.treenode.hasContentHidden) {
       return false;
     }
     return isTreenodeVisibleByPath(result.path);
