@@ -55,6 +55,12 @@ class TitleNode extends TextNode {
 typedef TrailingWidgetsBuilder = Widget? Function(
     BuildContext context, Editor editor, String nodeId, double lineHeight);
 
+/// Builds a widget that is placed directly after the last character of the
+/// title text, eg. small controls. [isHovered] tells whether the mouse is
+/// over the title, so controls can be shown on hover only.
+typedef TitleEndWidgetBuilder = Widget? Function(BuildContext context,
+    Editor editor, String nodeId, double lineHeight, bool isHovered);
+
 class OutlineTitleComponentViewModel extends OutlineComponentViewModel
     with TextComponentViewModel {
   OutlineTitleComponentViewModel({
@@ -69,6 +75,7 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
     this.selection,
     this.inlineWidgetBuilders = const [],
     this.trailingWidgetsBuilder,
+    this.titleEndWidgetBuilder,
     required this.selectionColor,
     required this.text,
     required this.textAlignment,
@@ -91,6 +98,7 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
   @override
   InlineWidgetBuilderChain inlineWidgetBuilders;
   TrailingWidgetsBuilder? trailingWidgetsBuilder;
+  TitleEndWidgetBuilder? titleEndWidgetBuilder;
 
   @override
   bool highlightWhenEmpty;
@@ -120,6 +128,7 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
       indexInChildren: indexInChildren,
       inlineWidgetBuilders: inlineWidgetBuilders,
       trailingWidgetsBuilder: trailingWidgetsBuilder,
+      titleEndWidgetBuilder: titleEndWidgetBuilder,
       isVisible: isVisible,
       hasChildren: hasChildren,
       isCollapsed: isCollapsed,
@@ -146,6 +155,7 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
           indexInChildren == other.indexInChildren &&
           inlineWidgetBuilders.equals(other.inlineWidgetBuilders) &&
           trailingWidgetsBuilder == other.trailingWidgetsBuilder &&
+          titleEndWidgetBuilder == other.titleEndWidgetBuilder &&
           isVisible == other.isVisible &&
           hasChildren == other.hasChildren &&
           isCollapsed == other.isCollapsed &&
@@ -167,6 +177,7 @@ class OutlineTitleComponentViewModel extends OutlineComponentViewModel
       indexInChildren.hashCode ^
       inlineWidgetBuilders.hashCode ^
       trailingWidgetsBuilder.hashCode ^
+      titleEndWidgetBuilder.hashCode ^
       isVisible.hashCode ^
       hasChildren.hashCode ^
       isCollapsed.hashCode ^
@@ -188,6 +199,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
     this.topControlsBuilder,
     this.inlineWidgetBuilders,
     this.trailingWidgetsBuilder,
+    this.titleEndWidgetBuilder,
   });
 
   final Editor editor;
@@ -195,6 +207,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
   final TopControlsBuilder? topControlsBuilder;
   final InlineWidgetBuilderChain? inlineWidgetBuilders;
   final TrailingWidgetsBuilder? trailingWidgetsBuilder;
+  final TitleEndWidgetBuilder? titleEndWidgetBuilder;
 
   @override
   SingleColumnLayoutComponentViewModel? createViewModel(
@@ -216,6 +229,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
       outlineIndentLevel: outlineDoc.getTreenodeDepth(node.id),
       inlineWidgetBuilders: inlineWidgetBuilders ?? [],
       trailingWidgetsBuilder: trailingWidgetsBuilder,
+      titleEndWidgetBuilder: titleEndWidgetBuilder,
       indexInChildren: outlineDoc.getIndexInChildren(node.id),
       hasChildren: outlineDoc
           .getTreenodeForDocumentNodeId(node.id)
@@ -324,20 +338,131 @@ class OutlineTitleComponentState
       overflow: widget.viewModel.overflow,
       showDebugPaint: false,
     );
+    final endBuilder = widget.viewModel.titleEndWidgetBuilder;
+    final Widget textWithEnd = endBuilder == null
+        ? textComponent
+        : _TextWithEndWidget(
+            textKey: _textKey,
+            textComponent: textComponent,
+            endBuilder: endBuilder,
+            textLength: widget.viewModel.text.length,
+            isHovered: _isHovered,
+            editor: widget.editor,
+            nodeId: widget.viewModel.nodeId,
+          );
     final trailingBuilder = widget.viewModel.trailingWidgetsBuilder;
-    if (trailingBuilder == null) {
-      return textComponent;
+    final Widget result = trailingBuilder == null
+        ? textWithEnd
+        : LayoutBuilder(builder: (context, constraints) {
+            return _TextWithTrailing(
+              textKey: _textKey,
+              textComponent: textWithEnd,
+              trailingBuilder: trailingBuilder,
+              maxTrailingWidth: constraints.maxWidth * 0.5,
+              editor: widget.editor,
+              nodeId: widget.viewModel.nodeId,
+            );
+          });
+    if (endBuilder == null) {
+      return result;
     }
-    return LayoutBuilder(builder: (context, constraints) {
-      return _TextWithTrailing(
-        textKey: _textKey,
-        textComponent: textComponent,
-        trailingBuilder: trailingBuilder,
-        maxTrailingWidth: constraints.maxWidth * 0.5,
-        editor: widget.editor,
-        nodeId: widget.viewModel.nodeId,
-      );
-    });
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: result,
+    );
+  }
+
+  bool _isHovered = false;
+}
+
+/// Places the widget of a [TitleEndWidgetBuilder] directly after the last
+/// character of the title text. The position is measured after layout.
+class _TextWithEndWidget extends StatefulWidget {
+  const _TextWithEndWidget({
+    required this.textKey,
+    required this.textComponent,
+    required this.endBuilder,
+    required this.textLength,
+    required this.isHovered,
+    required this.editor,
+    required this.nodeId,
+  });
+
+  final GlobalKey textKey;
+  final Widget textComponent;
+  final TitleEndWidgetBuilder endBuilder;
+  final int textLength;
+  final bool isHovered;
+  final Editor editor;
+  final String nodeId;
+
+  @override
+  State<_TextWithEndWidget> createState() => _TextWithEndWidgetState();
+}
+
+class _TextWithEndWidgetState extends State<_TextWithEndWidget> {
+  static const _gap = 4.0;
+  final _endKey = GlobalKey(debugLabel: '_TextWithEndWidget._endKey');
+  Offset? _textEnd;
+  double? _lineHeight;
+  double _endWidth = 0;
+  double _width = 0;
+
+  void _measure() {
+    if (!mounted) return;
+    final state = widget.textKey.currentState;
+    if (state is! TextComponentState) return;
+    final end = TextPosition(offset: widget.textLength);
+    // ignore: invalid_use_of_visible_for_testing_member, super_editor bietet (noch) keinen öffentlichen Zugriff auf das TextLayout
+    final layout = state.textLayout;
+    final offset = layout.getOffsetForCaret(end);
+    final lineHeight = layout.getLineHeightAtPosition(end);
+    final endBox = _endKey.currentContext?.findRenderObject() as RenderBox?;
+    final endWidth = endBox?.hasSize == true ? endBox!.size.width : 0.0;
+    final ownBox = context.findRenderObject() as RenderBox?;
+    final width = ownBox?.hasSize == true ? ownBox!.size.width : 0.0;
+    if (offset != _textEnd ||
+        lineHeight != _lineHeight ||
+        endWidth != _endWidth ||
+        width != _width) {
+      setState(() {
+        _textEnd = offset;
+        _lineHeight = lineHeight;
+        _endWidth = endWidth;
+        _width = width;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // LayoutBuilder: measure again whenever the available width changes.
+    return LayoutBuilder(builder: (context, _) => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final textEnd = _textEnd;
+    final lineHeight = _lineHeight;
+    final endWidget = textEnd == null || lineHeight == null
+        ? null
+        : widget.endBuilder(context, widget.editor, widget.nodeId, lineHeight,
+            widget.isHovered);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        widget.textComponent,
+        if (endWidget != null)
+          Positioned(
+            left: (textEnd!.dx + _gap)
+                .clamp(0.0, (_width - _endWidth).clamp(0.0, double.infinity)),
+            top: textEnd.dy,
+            height: lineHeight,
+            child: KeyedSubtree(key: _endKey, child: endWidget),
+          ),
+      ],
+    );
   }
 }
 

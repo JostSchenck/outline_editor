@@ -41,8 +41,16 @@ void main() {
       expect(doc.isVisible('note1'), isTrue);
     });
 
-    test('hiding the content also hides the sections', () {
+    test('hiding the content leaves the sections to their own state', () {
       doc.replaceTreenode('tree1', (p) => p.copyWith(hasContentHidden: true));
+      expect(doc.isVisible('par1'), isFalse);
+      expect(doc.isVisible('note1'), isTrue);
+      expect(doc.isVisible('guide1'), isFalse);
+      expect(doc.isVisible('title1'), isTrue);
+    });
+
+    test('collapsing the treenode hides the sections', () {
+      doc.replaceTreenode('tree1', (p) => p.copyWith(isCollapsed: true));
       expect(doc.isVisible('note1'), isFalse);
       expect(doc.isVisible('title1'), isTrue);
     });
