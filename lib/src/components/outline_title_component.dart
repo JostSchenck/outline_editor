@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:outline_editor/src/components/collapse_expand_button.dart';
 import 'package:outline_editor/src/components/outline_component_base.dart';
@@ -366,14 +367,35 @@ class OutlineTitleComponentState
     if (endBuilder == null) {
       return result;
     }
+    // Translucent: the region registers the mouse for hovering, but counts as
+    // hit only where a child is hit (eg. a button of the end widget). Plain
+    // title text is no hit, so the click reaches SuperEditor's gesture layer,
+    // which lies behind the document. (opaque: false would never count as
+    // hit, so taps on the buttons would go to SuperEditor as well.)
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
+      hitTestBehavior: HitTestBehavior.translucent,
+      onEnter: (event) => _updateHover(event, true),
+      onExit: (event) => _updateHover(event, false),
       child: result,
     );
   }
 
-  bool _isHovered = false;
+  /// Mouse devices currently over the title. Only mice count: a touch or
+  /// pen pointer "leaves" when lifted, which must not hide the end widget in
+  /// the middle of a tap on it.
+  final Set<int> _hoveringDevices = {};
+  bool get _isHovered => _hoveringDevices.isNotEmpty;
+
+  void _updateHover(PointerEvent event, bool entered) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    final wasHovered = _isHovered;
+    if (entered) {
+      _hoveringDevices.add(event.device);
+    } else {
+      _hoveringDevices.remove(event.device);
+    }
+    if (wasHovered != _isHovered) setState(() {});
+  }
 }
 
 /// Places the widget of a [TitleEndWidgetBuilder] directly after the last
