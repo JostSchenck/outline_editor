@@ -73,13 +73,17 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
             : null,
         (editor, request) => request is InsertDocumentNodeInOutlineTreenodeRequest
             ? InsertDocumentNodeInTreenodeContentCommand<T>(
-                documentNode: request.documentNode, outlineTreenodeId: request.outlineTreenodeId, index: request.index)
+                documentNode: request.documentNode,
+                outlineTreenodeId: request.outlineTreenodeId,
+                index: request.index,
+                sectionKey: request.sectionKey)
             : null,
         (editor, request) => request is MoveDocumentNodeIntoTreenodeRequest
             ? MoveDocumentNodeIntoTreenodeCommand<T>(
                 documentNodeId: request.documentNodeId,
                 targetTreenodeId: request.targetTreenodeId,
-                index: request.index)
+                index: request.index,
+                sectionKey: request.sectionKey)
             : null,
         (editor, request) => request is ReparentOutlineTreenodeRequest
             ? ReparentOutlineTreenodeCommand<T>(
@@ -89,6 +93,14 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
             : null,
         (editor, request) => request is HideShowContentNodesRequest
             ? HideShowContentNodesCommand<T>(treenodeId: request.treeNodeId, hideContent: request.hideContent)
+            : null,
+        (editor, request) => request is SetCompanionSectionHiddenRequest
+            ? SetCompanionSectionHiddenCommand<T>(
+                treenodeId: request.treenodeId, sectionKey: request.sectionKey, isHidden: request.isHidden)
+            : null,
+        (editor, request) => request is SetCompanionSectionHiddenGloballyRequest
+            ? SetCompanionSectionHiddenGloballyCommand<T>(
+                sectionKey: request.sectionKey, isHidden: request.isHidden)
             : null,
         (editor, request) => request is MoveOutlineTreenodeRequest
             ? MoveOutlineTreenodeCommand<T>(treenodeId: request.treenodeId, newPath: request.newPath)

@@ -6,6 +6,7 @@ class InsertDocumentNodeInOutlineTreenodeRequest implements EditRequest {
     required this.documentNode,
     required this.outlineTreenodeId,
     this.index = -1,
+    this.sectionKey,
   });
 
   final DocumentNode documentNode;
@@ -14,6 +15,10 @@ class InsertDocumentNodeInOutlineTreenodeRequest implements EditRequest {
   /// If -1, will append the DocumentNode, else insert it at index.
   final int index;
 
+  /// If given, the node is inserted into the [CompanionSection] with this key
+  /// (which is created if necessary) instead of into the content.
+  final String? sectionKey;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -21,14 +26,16 @@ class InsertDocumentNodeInOutlineTreenodeRequest implements EditRequest {
           runtimeType == other.runtimeType &&
           documentNode == other.documentNode &&
           outlineTreenodeId == other.outlineTreenodeId &&
-          index == other.index;
+          index == other.index &&
+          sectionKey == other.sectionKey;
 
   @override
   int get hashCode =>
       super.hashCode ^
       documentNode.hashCode ^
       outlineTreenodeId.hashCode ^
-      index.hashCode;
+      index.hashCode ^
+      sectionKey.hashCode;
 }
 
 class InsertDocumentNodeInTreenodeContentCommand<T extends OutlineTreenode<T>>
@@ -37,11 +44,13 @@ class InsertDocumentNodeInTreenodeContentCommand<T extends OutlineTreenode<T>>
     required this.documentNode,
     required this.outlineTreenodeId,
     required this.index,
+    this.sectionKey,
   });
 
   final DocumentNode documentNode;
   final String outlineTreenodeId;
   final int index;
+  final String? sectionKey;
 
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
@@ -56,16 +65,27 @@ class InsertDocumentNodeInTreenodeContentCommand<T extends OutlineTreenode<T>>
       commandLog.severe('Target treenode $outlineTreenodeId not found');
       return;
     }
-    final newContent = List<DocumentNode>.from(targetTreenode.contentNodes);
-    if (index >= 0 && index <= newContent.length) {
-      newContent.insert(index, documentNode);
+    if (sectionKey != null) {
+      outlineDoc.root = outlineDoc.root.replaceTreenodeById(
+        targetTreenode.id,
+        (_) => targetTreenode.copyInsertNodeInCompanionSection(
+          sectionKey: sectionKey!,
+          docNode: documentNode,
+          atIndex: index,
+        ),
+      );
     } else {
-      newContent.add(documentNode);
+      final newContent = List<DocumentNode>.from(targetTreenode.contentNodes);
+      if (index >= 0 && index <= newContent.length) {
+        newContent.insert(index, documentNode);
+      } else {
+        newContent.add(documentNode);
+      }
+      outlineDoc.root = outlineDoc.root.replaceTreenodeById(
+        targetTreenode.id,
+        (_) => targetTreenode.copyWith(contentNodes: newContent),
+      );
     }
-    outlineDoc.root = outlineDoc.root.replaceTreenodeById(
-      targetTreenode.id,
-      (_) => targetTreenode.copyWith(contentNodes: newContent),
-    );
 
     executor.logChanges([
       DocumentEdit(
