@@ -62,6 +62,16 @@ typedef TrailingWidgetsBuilder = Widget? Function(
 typedef TitleEndWidgetBuilder = Widget? Function(BuildContext context,
     Editor editor, String nodeId, double lineHeight, bool isHovered);
 
+/// Wraps the widget that shows a title's text, eg. to paint behind it. The
+/// text has to stay at the origin of the returned widget. [textLayout] may
+/// only be called after layout and is `null` as long as there is none.
+typedef TitleTextWrapper = Widget Function(
+    BuildContext context,
+    Editor editor,
+    OutlineTitleComponentViewModel viewModel,
+    ProseTextLayout? Function() textLayout,
+    Widget textComponent);
+
 class OutlineTitleComponentViewModel extends OutlineComponentViewModel
     with TextComponentViewModel {
   OutlineTitleComponentViewModel({
@@ -201,6 +211,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
     this.inlineWidgetBuilders,
     this.trailingWidgetsBuilder,
     this.titleEndWidgetBuilder,
+    this.textWrapper,
   });
 
   final Editor editor;
@@ -209,6 +220,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
   final InlineWidgetBuilderChain? inlineWidgetBuilders;
   final TrailingWidgetsBuilder? trailingWidgetsBuilder;
   final TitleEndWidgetBuilder? titleEndWidgetBuilder;
+  final TitleTextWrapper? textWrapper;
 
   @override
   SingleColumnLayoutComponentViewModel? createViewModel(
@@ -271,6 +283,7 @@ class OutlineTitleComponentBuilder implements ComponentBuilder {
           },
       topControlsBuilder: topControlsBuilder,
       trailingWidgetsBuilder: trailingWidgetsBuilder,
+      textWrapper: textWrapper,
     );
   }
 }
@@ -282,6 +295,7 @@ class OutlineTitleComponent extends OutlineComponent {
     required super.editor,
     required super.globalKey,
     this.trailingWidgetsBuilder,
+    this.textWrapper,
     super.leadingControlsBuilder,
     super.topControlsBuilder,
     super.indentPerLevel,
@@ -292,6 +306,7 @@ class OutlineTitleComponent extends OutlineComponent {
 
   final OutlineTitleComponentViewModel viewModel;
   final TrailingWidgetsBuilder? trailingWidgetsBuilder;
+  final TitleTextWrapper? textWrapper;
 
   @override
   State createState() => OutlineTitleComponentState();
@@ -321,7 +336,7 @@ class OutlineTitleComponentState
 
   @override
   Widget buildWrappedComponent(BuildContext context) {
-    final textComponent = TextComponent(
+    final plainTextComponent = TextComponent(
       key: _textKey,
       text: widget.viewModel.text,
       textStyleBuilder: widget.viewModel.textStyleBuilder,
@@ -339,6 +354,14 @@ class OutlineTitleComponentState
       overflow: widget.viewModel.overflow,
       showDebugPaint: false,
     );
+    final textComponent = widget.textWrapper?.call(
+          context,
+          widget.editor,
+          widget.viewModel,
+          () => _textKey.currentState == null ? null : textLayout,
+          plainTextComponent,
+        ) ??
+        plainTextComponent;
     final endBuilder = widget.viewModel.titleEndWidgetBuilder;
     final Widget textWithEnd = endBuilder == null
         ? textComponent
