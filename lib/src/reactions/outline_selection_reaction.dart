@@ -63,10 +63,10 @@ class OutlineSelectionReaction<T extends OutlineTreenode<T>>
 
   void stretchSelection({
     required RequestDispatcher requestDispatcher,
-    required OutlineEditableDocument document,
+    required OutlineEditableDocument<T> document,
     required TextAffinity affinity,
-    required OutlineTreenode baseTreenode,
-    OutlineTreenode? extentTreenode,
+    required T baseTreenode,
+    T? extentTreenode,
   }) {
     final downstream = affinity == TextAffinity.downstream;
     // if these are the same or extent is null, stretch over whole treenode
@@ -86,15 +86,21 @@ class OutlineSelectionReaction<T extends OutlineTreenode<T>>
       ]);
       return;
     }
-    OutlineTreenode tn1 = downstream ? baseTreenode : extentTreenode;
-    OutlineTreenode tn2 = downstream ? extentTreenode : baseTreenode;
+    T tn1 = downstream ? baseTreenode : extentTreenode;
+    T tn2 = downstream ? extentTreenode : baseTreenode;
 
     final lowestCommonAncestor = document
         .getTreenodeByPath(document.getLowestCommonAncestorPath(tn1, tn2));
-    tn1 = lowestCommonAncestor == tn1
-        ? lowestCommonAncestor
-        : lowestCommonAncestor.children.first;
-    tn2 = lowestCommonAncestor.lastTreenodeInSubtree;
+    if (lowestCommonAncestor.id == tn1.id) {
+      // The selection reaches from a treenode into its own subtree: span the
+      // whole subtree.
+      tn2 = lowestCommonAncestor.lastTreenodeInSubtree;
+    } else {
+      // Span exactly the touched branches below the common ancestor, but none
+      // of their siblings before or after.
+      tn1 = _childContaining(lowestCommonAncestor, tn1);
+      tn2 = _childContaining(lowestCommonAncestor, tn2).lastTreenodeInSubtree;
+    }
     requestDispatcher.execute([
       ChangeSelectionRequest(
           DocumentSelection(
@@ -105,6 +111,10 @@ class OutlineSelectionReaction<T extends OutlineTreenode<T>>
           'conforming to outline structure')
     ]);
   }
+
+  /// The direct child of [ancestor] whose subtree contains [descendant].
+  T _childContaining(T ancestor, T descendant) => ancestor.children.firstWhere(
+      (child) => child.subtreeList.any((tn) => tn.id == descendant.id));
 }
 
 // FIXME: prepare for NON-TextNodes in Content!
