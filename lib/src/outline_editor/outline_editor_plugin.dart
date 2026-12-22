@@ -28,6 +28,86 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
   /// damit das einmal erzeugte Plugin immer den aktuellen Zustand sieht.
   final bool Function() hideTextGlobally;
 
+  // Kept as fields, so that [detach] removes exactly what this instance has
+  // attached. The editor outlives its views: without this, each rebuilt view
+  // would leave another copy of all handlers and reactions behind.
+  late final List<EditReaction> _reactions = [
+    OutlineSelectionReaction<T>(),
+    NodeVisibilityReaction(
+      editor: editor,
+      documentLayoutResolver: () => documentLayoutKey.currentState as DocumentLayout,
+    ),
+  ];
+
+  late final List<EditRequestHandler> _requestHandlers = <EditRequestHandler>[
+    (editor, EditRequest request) => request is ChangeCollapsedStateRequest
+        ? ChangeCollapsedStateCommand<T>(
+            treenodeId: request.treenodeId,
+            isCollapsed: request.isCollapsed,
+          )
+        : null,
+    (editor, request) => request is InsertOutlineTreenodeRequest<T>
+        ? InsertOutlineTreenodeCommand<T>(
+            existingTreenodeId: request.existingTreenodeId,
+            newTreenode: request.newTreenode ?? defaultTreenodeBuilder() as T,
+            createChild: request.createChild,
+            treenodeIndex: request.treenodeIndex,
+            splitAtDocumentPosition: request.splitAtDocumentPosition,
+            // newDocumentNodeId: request.newDocumentNodeId,
+            moveCollapsedSelectionToInsertedNode: request.moveCollapsedSelectionToInsertedNode,
+            newDocumentNodeId: request.splitAtDocumentPosition != null ? uuid.v4() : null,
+          )
+        : null,
+    (editor, request) => request is DeleteOutlineTreenodeRequest
+        ? DeleteOutlineTreenodeCommand<T>(outlineTreenodeId: request.outlineTreenodeId)
+        : null,
+    (editor, request) => request is MergeOutlineTreenodesRequest
+        ? MergeOutlineTreenodesCommand<T>(
+            treenodeMergedIntoId: request.treenodeMergedIntoId,
+            mergedTreenodeId: request.mergedTreenodeId,
+          )
+        : null,
+    (editor, request) => request is InsertDocumentNodeInOutlineTreenodeRequest
+        ? InsertDocumentNodeInTreenodeContentCommand<T>(
+            documentNode: request.documentNode,
+            outlineTreenodeId: request.outlineTreenodeId,
+            index: request.index,
+            sectionKey: request.sectionKey)
+        : null,
+    (editor, request) => request is MoveDocumentNodeIntoTreenodeRequest
+        ? MoveDocumentNodeIntoTreenodeCommand<T>(
+            documentNodeId: request.documentNodeId,
+            targetTreenodeId: request.targetTreenodeId,
+            index: request.index,
+            sectionKey: request.sectionKey)
+        : null,
+    (editor, request) => request is ReparentOutlineTreenodeRequest
+        ? ReparentOutlineTreenodeCommand<T>(
+            childTreenodeId: request.childTreenodeId,
+            newParentTreenodeId: request.newParentTreenodeId,
+            index: request.index)
+        : null,
+    (editor, request) => request is HideShowContentNodesRequest
+        ? HideShowContentNodesCommand<T>(treenodeId: request.treeNodeId, hideContent: request.hideContent)
+        : null,
+    (editor, request) => request is SetCompanionSectionHiddenRequest
+        ? SetCompanionSectionHiddenCommand<T>(
+            treenodeId: request.treenodeId, sectionKey: request.sectionKey, isHidden: request.isHidden)
+        : null,
+    (editor, request) => request is SetCompanionSectionHiddenGloballyRequest
+        ? SetCompanionSectionHiddenGloballyCommand<T>(
+            sectionKey: request.sectionKey, isHidden: request.isHidden)
+        : null,
+    (editor, request) => request is MoveOutlineTreenodeRequest
+        ? MoveOutlineTreenodeCommand<T>(treenodeId: request.treenodeId, newPath: request.newPath)
+        : null,
+    (editor, request) => request is ChangeTreenodeIndentationRequest
+        ? ChangeTreenodeIndentationCommand<T>(
+            treenodeId: request.treenodeId, moveUpInHierarchy: request.moveUpInHierarchy)
+        : null,
+    ...addRequestHandlers,
+  ];
+
   @override
   void attach(Editor editor) {
     assert(
@@ -35,92 +115,14 @@ class OutlineEditorPlugin<T extends OutlineTreenode<T>> extends SuperEditorPlugi
         'OutlineEditorPlugin '
         'expects a Document that implements OutlineDocument');
     // editor.reactionPipeline.insert(0, OutlineStructureReaction());
-    editor.reactionPipeline.insert(
-        0,
-        NodeVisibilityReaction(
-          editor: editor,
-          documentLayoutResolver: () => documentLayoutKey.currentState as DocumentLayout,
-        ));
-    editor.reactionPipeline.insert(0, OutlineSelectionReaction<T>());
-    editor.requestHandlers.addAll(
-      <EditRequestHandler>[
-        (editor, EditRequest request) => request is ChangeCollapsedStateRequest
-            ? ChangeCollapsedStateCommand<T>(
-                treenodeId: request.treenodeId,
-                isCollapsed: request.isCollapsed,
-              )
-            : null,
-        (editor, request) => request is InsertOutlineTreenodeRequest<T>
-            ? InsertOutlineTreenodeCommand<T>(
-                existingTreenodeId: request.existingTreenodeId,
-                newTreenode: request.newTreenode ?? defaultTreenodeBuilder() as T,
-                createChild: request.createChild,
-                treenodeIndex: request.treenodeIndex,
-                splitAtDocumentPosition: request.splitAtDocumentPosition,
-                // newDocumentNodeId: request.newDocumentNodeId,
-                moveCollapsedSelectionToInsertedNode: request.moveCollapsedSelectionToInsertedNode,
-                newDocumentNodeId: request.splitAtDocumentPosition != null ? uuid.v4() : null,
-              )
-            : null,
-        (editor, request) => request is DeleteOutlineTreenodeRequest
-            ? DeleteOutlineTreenodeCommand<T>(outlineTreenodeId: request.outlineTreenodeId)
-            : null,
-        (editor, request) => request is MergeOutlineTreenodesRequest
-            ? MergeOutlineTreenodesCommand<T>(
-                treenodeMergedIntoId: request.treenodeMergedIntoId,
-                mergedTreenodeId: request.mergedTreenodeId,
-              )
-            : null,
-        (editor, request) => request is InsertDocumentNodeInOutlineTreenodeRequest
-            ? InsertDocumentNodeInTreenodeContentCommand<T>(
-                documentNode: request.documentNode,
-                outlineTreenodeId: request.outlineTreenodeId,
-                index: request.index,
-                sectionKey: request.sectionKey)
-            : null,
-        (editor, request) => request is MoveDocumentNodeIntoTreenodeRequest
-            ? MoveDocumentNodeIntoTreenodeCommand<T>(
-                documentNodeId: request.documentNodeId,
-                targetTreenodeId: request.targetTreenodeId,
-                index: request.index,
-                sectionKey: request.sectionKey)
-            : null,
-        (editor, request) => request is ReparentOutlineTreenodeRequest
-            ? ReparentOutlineTreenodeCommand<T>(
-                childTreenodeId: request.childTreenodeId,
-                newParentTreenodeId: request.newParentTreenodeId,
-                index: request.index)
-            : null,
-        (editor, request) => request is HideShowContentNodesRequest
-            ? HideShowContentNodesCommand<T>(treenodeId: request.treeNodeId, hideContent: request.hideContent)
-            : null,
-        (editor, request) => request is SetCompanionSectionHiddenRequest
-            ? SetCompanionSectionHiddenCommand<T>(
-                treenodeId: request.treenodeId, sectionKey: request.sectionKey, isHidden: request.isHidden)
-            : null,
-        (editor, request) => request is SetCompanionSectionHiddenGloballyRequest
-            ? SetCompanionSectionHiddenGloballyCommand<T>(
-                sectionKey: request.sectionKey, isHidden: request.isHidden)
-            : null,
-        (editor, request) => request is MoveOutlineTreenodeRequest
-            ? MoveOutlineTreenodeCommand<T>(treenodeId: request.treenodeId, newPath: request.newPath)
-            : null,
-        (editor, request) => request is ChangeTreenodeIndentationRequest
-            ? ChangeTreenodeIndentationCommand<T>(
-                treenodeId: request.treenodeId, moveUpInHierarchy: request.moveUpInHierarchy)
-            : null,
-        ...addRequestHandlers,
-      ],
-    );
+    editor.reactionPipeline.insertAll(0, _reactions);
+    editor.requestHandlers.addAll(_requestHandlers);
   }
 
   @override
   void detach(Editor editor) {
-    // editor.reactionPipeline
-    //     .removeWhere((element) => element is OutlineStructureReaction);
-    editor.reactionPipeline.removeWhere((element) => element is NodeVisibilityReaction);
-
-    // TODO: find a way to remove the request handlers. There is no analogon to getters like "componentBuilders"
+    editor.reactionPipeline.removeWhere(_reactions.contains);
+    editor.requestHandlers.removeWhere(_requestHandlers.contains);
   }
 
   @override
